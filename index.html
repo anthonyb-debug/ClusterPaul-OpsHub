@@ -1156,7 +1156,7 @@ if (typeof module !== 'undefined' && module.exports) { module.exports = MemoryRe
   function render() {
     if (!S.user) return; var allowed = navList().map(function (n) { return n[0]; }).concat(['agent']); if (allowed.indexOf(S.page.split('/')[0]) < 0) S.page = 'overview';   /* the agent profile is opened from the lists, not the menu */
     var base = S.page.split('/')[0];
-    if (base === 'kpis' && !C.isMonth(S.period)) S.period = S.period.slice(0, 7);   // KPIs are monthly
+    if (base === 'kpis' && !C.isMonth(S.period)) S.period = monthOfWeek(S.period);   // KPIs are monthly
     $('#nav').innerHTML = navList().map(function (n) { return '<button data-act="nav" data-page="' + n[0] + '"' + (n[0] === base ? ' aria-current="page"' : '') + '><span class="ni">' + n[2] + '</span>' + n[1] + '</button>'; }).join('');
     $('#g-camp').innerHTML = '<option value="">All campaigns</option>' + camps().map(function (c) { return '<option' + (S.camp === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
     var mon = C.isMonth(S.period);
@@ -1173,11 +1173,14 @@ if (typeof module !== 'undefined' && module.exports) { module.exports = MemoryRe
   document.addEventListener('click', function (e) { var el = e.target.closest('[data-act]'); $$('.menu').forEach(function (m) { if (!m.parentNode.contains(e.target)) m.remove(); }); if (!el || el.disabled) return; var f = ACT[el.dataset.act]; if (f) { e.preventDefault(); f(el, e); } });
   document.addEventListener('change', function (e) { if (e.target.id === 'g-camp') { S.camp = e.target.value; render(); } var f = e.target.dataset && e.target.dataset.f; if (f) { S.f[S.page.split('/')[0]] = S.f[S.page.split('/')[0]] || {}; S.f[S.page.split('/')[0]][f] = e.target.value; render(); } });
   ACT.closeModal = closeModal; ACT.nav = function (el) { go(el.dataset.page); };
-  function atLatest() { var cur = C.periodKey(S.data.today); return C.isMonth(S.period) ? S.period >= cur.slice(0, 7) : S.period >= cur; }
+  // the latest month is the month of today (a week like Nov 30 – Dec 6 starts in November, but today may be in December)
+  function atLatest() { var cur = C.periodKey(S.data.today); return C.isMonth(S.period) ? S.period >= S.data.today.slice(0, 7) : S.period >= cur; }
+  // the month to show for a week: today's month when it is the current week, otherwise the month of its Monday
+  function monthOfWeek(p) { return p === C.periodKey(S.data.today) ? S.data.today.slice(0, 7) : p.slice(0, 7); }
   ACT.wk = function (el) { if (+el.dataset.d < 0) S.period = C.prevPeriod(S.period); else if (!atLatest()) S.period = C.nextPeriod(S.period); render(); };
   // Week ↔ whole month: the month of the week's Monday; back to the current week (this month) or the month's last week
   ACT.range = function (el) { var cur = C.periodKey(S.data.today);
-    if (el.dataset.r === 'month' && !C.isMonth(S.period)) S.period = S.period.slice(0, 7);
+    if (el.dataset.r === 'month' && !C.isMonth(S.period)) S.period = monthOfWeek(S.period);
     else if (el.dataset.r === 'week' && C.isMonth(S.period)) S.period = S.period === cur.slice(0, 7) ? cur : C.weeksOf(S.period).slice(-1)[0];
     render(); };
   function lastWeekOf(p) { var cur = C.periodKey(S.data.today), w = C.weeksOf(p).filter(function (x) { return x <= cur; }); return w.length ? w[w.length - 1] : C.weeksOf(p)[0]; }
